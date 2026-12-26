@@ -103,6 +103,56 @@ def render_table(repos: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def render_readme(repos, week_label, updated, archive_links):
+    medals = ["🥇", "🥈", "🥉"]
+    top3 = []
+    for i, repo in enumerate(repos[:3]):
+        owner = repo["full_name"].split("/")[0]
+        top3.append(
+            f'<td align="center" width="33%">'
+            f'<img src="https://github.com/{owner}.png?size=128" width="72" alt="{owner}"><br>'
+            f'{medals[i]} <b><a href="{repo["url"]}">{repo["full_name"]}</a></b><br>'
+            f'⭐ {repo["stars"]} · 本周 +{repo["stars_this_week"]}<br>'
+            f'<sub>{repo["language"]}</sub></td>'
+        )
+    rows = []
+    for i, repo in enumerate(repos, start=1):
+        owner = repo["full_name"].split("/")[0]
+        desc = (repo["description"] or "—").replace("|", "\\|")
+        rows.append(
+            f'| {i} | <img src="https://github.com/{owner}.png?size=40" width="20" alt=""> '
+            f'[{repo["full_name"]}]({repo["url"]}) | {desc} | {repo["language"] or "—"} '
+            f'| ⭐ {repo["stars"]} | 🔥 +{repo["stars_this_week"]} |'
+        )
+    return (
+        '<div align="center">\n\n'
+        '# 🔥 GitHub 每周热门项目\n\n'
+        '**像刷小红书一样，刷每周最火的开源项目**\n\n'
+        '[![在线卡片流](https://img.shields.io/badge/📱_在线浏览-卡片流-ff2442?style=for-the-badge)]'
+        '(https://ryi-g.github.io/github-weekly-trending/) '
+        '[![每周一更新](https://img.shields.io/badge/⏰_每周一-自动更新-6a5cff?style=for-the-badge)]'
+        '(https://github.com/RYI-g/github-weekly-trending/actions) '
+        '[![数据来源](https://img.shields.io/badge/数据来源-GitHub_Trending-232526?style=for-the-badge)]'
+        f'({TRENDING_URL})\n\n'
+        f'**{week_label} · 更新于 {updated}**\n\n'
+        '</div>\n\n'
+        '## 🏆 本周 TOP 3\n\n'
+        '<table><tr>' + "".join(top3) + '</tr></table>\n\n'
+        '## 📋 本周完整榜单\n\n'
+        '| # | 项目 | 简介 | 语言 | 总 Star | 本周新增 |\n'
+        '| --- | --- | --- | --- | --- | --- |\n'
+        + "\n".join(rows) + '\n\n'
+        '## 🗂 历史归档\n\n'
+        f'{archive_links}\n\n'
+        '## ⚙️ 工作方式\n\n'
+        '- `scripts/update_trending.py` 每周一抓取官方 weekly 榜单，生成本页、'
+        '当周归档、`data/latest.json` 和卡片流页面数据。\n'
+        '- `.github/workflows/weekly-update.yml` 每周一 09:00（北京时间）自动运行并提交。\n'
+        '- 卡片流页面在 `docs/index.html`，灵感来自 '
+        '[bigww41/xiaogit（小Git书）](https://github.com/bigww41/xiaogit)。\n'
+    )
+
+
 def main() -> int:
     now = datetime.now(timezone.utc)
     week_label = now.strftime("%G-W%V")
@@ -128,20 +178,7 @@ def main() -> int:
         for path in sorted(archive_dir.glob("*.md"), reverse=True)
     )
     (ROOT / "README.md").write_text(
-        "# GitHub 每周热门项目\n\n"
-        "每周一自动收集 [GitHub 官方 Trending weekly 榜单]"
-        f"({TRENDING_URL})，按周归档，方便回看每一周的热门项目。\n\n"
-        "📱 [在线浏览（卡片流）](https://ryi-g.github.io/github-weekly-trending/)\n\n"
-        f"**最新更新：{updated}（{week_label}）**\n\n"
-        "## 本周热门\n\n"
-        f"{render_table(repos)}\n\n"
-        "## 历史归档\n\n"
-        f"{archive_links}\n\n"
-        "## 工作方式\n\n"
-        "- `scripts/update_trending.py` 抓取官方 weekly 榜单，生成 README、"
-        "当周归档和 `data/latest.json`。\n"
-        "- `.github/workflows/weekly-update.yml` 每周一 09:00（北京时间）"
-        "自动运行脚本并提交更新，也可以在 Actions 页手动触发。\n",
+        render_readme(repos, week_label, updated, archive_links),
         encoding="utf-8",
     )
 
